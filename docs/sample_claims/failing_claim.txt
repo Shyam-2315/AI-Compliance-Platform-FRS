@@ -1,0 +1,9 @@
+Treatment Plan
+Progress Note
+CPT Code: 90834
+Place of Service: 11
+Duration: 45 minutes
+Units: 1
+Service Date: 2026-06-26
+
+This note intentionally omits patient diagnosis, provider signature, and DLA-20 assessment evidence.

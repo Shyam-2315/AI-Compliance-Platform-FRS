@@ -1,14 +1,18 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import case, func, select
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, require_permission
 from app.models import Claim, Patient, Provider
 from app.schemas.dashboard import DashboardSummary
 
 router = APIRouter()
 
 
-@router.get("/summary", response_model=DashboardSummary)
+@router.get(
+    "/summary",
+    response_model=DashboardSummary,
+    dependencies=[Depends(require_permission("DASHBOARD", "VIEW"))],
+)
 async def dashboard_summary(db: DbSession, current_user: CurrentUser) -> DashboardSummary:
     claim_counts = db.execute(
         select(

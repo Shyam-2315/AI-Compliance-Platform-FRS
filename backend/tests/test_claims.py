@@ -91,7 +91,9 @@ def test_upload_txt_document_extracts_text(
     upload_response = upload_note(client, auth_headers, claim_id)
     document = upload_response.json()
 
-    assert document["ocr_status"] == "SUCCESS"
+    assert document["ocr_status"] == "PROCESSED"
+    assert document["extraction_source"] == "TEXT_FILE"
+    assert document["ocr_confidence"] == 1.0
     assert "CPT: 90837" in document["extracted_text"]
     assert document["ocr_error"] is None
     assert document["uploaded_at"] is not None

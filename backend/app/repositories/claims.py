@@ -15,6 +15,9 @@ class ClaimRepository(BaseRepository[Claim]):
                 selectinload(Claim.documents),
                 selectinload(Claim.rule_results),
                 selectinload(Claim.reviewer_decisions),
+                selectinload(Claim.ai_findings),
+                selectinload(Claim.provider),
+                selectinload(Claim.patient),
             )
             .where(Claim.id == claim_id, Claim.organization_id == organization_id)
         )

@@ -1,14 +1,19 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, require_permission
 from app.repositories.patients import PatientRepository
 from app.schemas.patient import PatientCreate, PatientRead, PatientUpdate
 from app.services.audit import write_audit_log
+from app.services.notifications import create_notification
 
 router = APIRouter()
 
 
-@router.get("", response_model=list[PatientRead])
+@router.get(
+    "",
+    response_model=list[PatientRead],
+    dependencies=[Depends(require_permission("PATIENTS", "VIEW"))],
+)
 async def list_patients(
     db: DbSession,
     current_user: CurrentUser,
@@ -18,17 +23,34 @@ async def list_patients(
     return PatientRepository(db).list(current_user.organization_id, skip=skip, limit=limit)
 
 
-@router.post("", response_model=PatientRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=PatientRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("PATIENTS", "ADD"))],
+)
 async def create_patient(payload: PatientCreate, db: DbSession, current_user: CurrentUser):
     patient = PatientRepository(db).create(
         {**payload.model_dump(), "organization_id": current_user.organization_id}
     )
     write_audit_log(db, current_user, "patient.created", "patient", patient.id)
+    create_notification(
+        db,
+        organization_id=current_user.organization_id,
+        user_id=current_user.id,
+        title="Patient added",
+        message=f"Patient {patient.first_name} {patient.last_name} was added.",
+        type="PATIENT_ADDED",
+    )
     db.commit()
     return patient
 
 
-@router.get("/{patient_id}", response_model=PatientRead)
+@router.get(
+    "/{patient_id}",
+    response_model=PatientRead,
+    dependencies=[Depends(require_permission("PATIENTS", "VIEW"))],
+)
 async def get_patient(patient_id: int, db: DbSession, current_user: CurrentUser):
     patient = PatientRepository(db).get(patient_id, current_user.organization_id)
     if patient is None:
@@ -36,7 +58,11 @@ async def get_patient(patient_id: int, db: DbSession, current_user: CurrentUser)
     return patient
 
 
-@router.patch("/{patient_id}", response_model=PatientRead)
+@router.patch(
+    "/{patient_id}",
+    response_model=PatientRead,
+    dependencies=[Depends(require_permission("PATIENTS", "EDIT"))],
+)
 async def update_patient(
     patient_id: int,
     payload: PatientUpdate,
@@ -53,7 +79,11 @@ async def update_patient(
     return patient
 
 
-@router.delete("/{patient_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{patient_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_permission("PATIENTS", "DELETE"))],
+)
 async def delete_patient(patient_id: int, db: DbSession, current_user: CurrentUser) -> Response:
     repository = PatientRepository(db)
     patient = repository.get(patient_id, current_user.organization_id)

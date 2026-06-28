@@ -1,6 +1,7 @@
+import json
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.base import TimestampedSchema
 
@@ -45,6 +46,8 @@ class ClaimDocumentRead(TimestampedSchema):
     path: str
     extracted_text: str | None
     ocr_status: str | None
+    ocr_confidence: float | None = None
+    extraction_source: str | None = None
     ocr_error: str | None
     uploaded_at: datetime
 
@@ -77,6 +80,35 @@ class ReviewerDecisionRead(TimestampedSchema):
     notes: str | None
 
 
+class ClaimAIFindingRead(TimestampedSchema):
+    id: int
+    claim_id: int
+    summary: str
+    red_flags: list[str]
+    missing_documentation: list[str]
+    compliance_risks: list[str]
+    recommended_actions: list[str]
+    confidence_score: float
+    generated_at: datetime
+
+    @field_validator(
+        "red_flags",
+        "missing_documentation",
+        "compliance_risks",
+        "recommended_actions",
+        mode="before",
+    )
+    @classmethod
+    def parse_json_list(cls, value):
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+                return parsed if isinstance(parsed, list) else []
+            except json.JSONDecodeError:
+                return []
+        return value
+
+
 class ClaimRead(ClaimBase, TimestampedSchema):
     id: int
     organization_id: int
@@ -90,6 +122,7 @@ class ClaimDetailRead(ClaimRead):
     documents: list[ClaimDocumentRead] = Field(default_factory=list)
     rule_results: list[RuleResultRead] = Field(default_factory=list)
     reviewer_decisions: list[ReviewerDecisionRead] = Field(default_factory=list)
+    ai_findings: ClaimAIFindingRead | None = None
 
 
 class ExtractedClaimFields(BaseModel):

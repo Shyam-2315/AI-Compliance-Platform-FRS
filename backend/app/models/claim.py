@@ -66,6 +66,9 @@ class Claim(TimestampMixin, Base):
     documents: Mapped[list[ClaimDocument]] = relationship(
         back_populates="claim", cascade="all, delete-orphan"
     )
+    ai_findings: Mapped[ClaimAIFinding | None] = relationship(
+        back_populates="claim", cascade="all, delete-orphan"
+    )
     rule_results: Mapped[list[RuleResult]] = relationship(
         back_populates="claim", cascade="all, delete-orphan"
     )
@@ -88,12 +91,33 @@ class ClaimDocument(TimestampMixin, Base):
     path: Mapped[str] = mapped_column(String(512), nullable=False)
     extracted_text: Mapped[str | None] = mapped_column(Text)
     ocr_status: Mapped[str | None] = mapped_column(String(32))
+    ocr_confidence: Mapped[float | None] = mapped_column(Float)
+    extraction_source: Mapped[str | None] = mapped_column(String(40))
     ocr_error: Mapped[str | None] = mapped_column(Text)
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
 
     claim: Mapped[Claim] = relationship(back_populates="documents")
+
+
+class ClaimAIFinding(TimestampMixin, Base):
+    __tablename__ = "claim_ai_findings"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id"), unique=True, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    red_flags: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    missing_documentation: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    compliance_risks: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    recommended_actions: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    confidence_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+
+    claim: Mapped[Claim] = relationship(back_populates="ai_findings")
 
 
 class Rule(TimestampMixin, Base):

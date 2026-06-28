@@ -4,7 +4,16 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models import Claim, ClaimAIStatus, ClaimReviewStatus, ClaimStatus, Rule, RuleResult
+from app.models import (
+    BhsMatrixRecord,
+    Claim,
+    ClaimAIStatus,
+    ClaimReviewStatus,
+    ClaimStatus,
+    CptCredentialMapping,
+    Rule,
+    RuleResult,
+)
 from app.services.claim_extraction_service import ExtractedClaimFields
 
 DEFAULT_RULES = [
@@ -91,7 +100,11 @@ def ensure_default_rules(db: Session) -> None:
     db.commit()
 
 
-def evaluate_claim(claim: Claim, extracted_fields: ExtractedClaimFields) -> list[RuleEvaluation]:
+def evaluate_claim(
+    db: Session,
+    claim: Claim,
+    extracted_fields: ExtractedClaimFields,
+) -> list[RuleEvaluation]:
     cpt_codes = _cpt_codes(claim, extracted_fields)
     diagnosis_codes = _diagnosis_codes(claim, extracted_fields)
     place_of_service = claim.place_of_service or extracted_fields.place_of_service
@@ -112,34 +125,10 @@ def evaluate_claim(claim: Claim, extracted_fields: ExtractedClaimFields) -> list
             "Required progress note, clinical note, assessment, or treatment plan is missing",
             "Upload a progress note, clinical note, assessment, or treatment plan.",
         ),
-        _rule(
-            "CPT-001",
-            "CPT code present",
-            "HIGH",
-            bool(cpt_codes),
-            f"CPT code(s): {', '.join(cpt_codes)}" if cpt_codes else None,
-            "CPT code is missing",
-            "Add the CPT or service code to the claim or supporting document.",
-        ),
-        _credential_rule(claim, cpt_codes),
-        _rule(
-            "POS-001",
-            "Place of service valid",
-            "MEDIUM",
-            place_of_service in VALID_PLACE_OF_SERVICE,
-            f"Place of service: {place_of_service}" if place_of_service else None,
-            "Place of service is missing or invalid",
-            "Add a valid place of service code.",
-        ),
-        _rule(
-            "DX-001",
-            "Diagnosis code present",
-            "HIGH",
-            bool(diagnosis_codes),
-            f"Diagnosis code(s): {', '.join(diagnosis_codes)}" if diagnosis_codes else None,
-            "Diagnosis code is missing",
-            "Add at least one diagnosis code.",
-        ),
+        _cpt_rule(db, cpt_codes),
+        _credential_rule(db, claim, cpt_codes),
+        _pos_rule(db, cpt_codes, place_of_service),
+        _diagnosis_rule(db, cpt_codes, diagnosis_codes),
         _rule(
             "SIGN-001",
             "Signature present",
@@ -180,7 +169,7 @@ def validate_claim(
     ensure_default_rules(db)
     rules = list(db.scalars(select(Rule).where(Rule.is_active.is_(True))).all())
     rule_by_code = {rule.code: rule for rule in rules}
-    evaluations = evaluate_claim(claim, extracted_fields)
+    evaluations = evaluate_claim(db, claim, extracted_fields)
 
     db.execute(delete(RuleResult).where(RuleResult.claim_id == claim.id))
     results: list[RuleResult] = []
@@ -267,7 +256,111 @@ def _rule(
     )
 
 
-def _credential_rule(claim: Claim, cpt_codes: list[str]) -> RuleEvaluation:
+def _cpt_rule(db: Session, cpt_codes: list[str]) -> RuleEvaluation:
+    if not cpt_codes:
+        return _rule(
+            "CPT-001",
+            "CPT code present",
+            "HIGH",
+            False,
+            None,
+            "CPT code is missing",
+            "Add the CPT or service code to the claim or supporting document.",
+        )
+
+    master_codes = set(
+        db.scalars(
+            select(BhsMatrixRecord.proc_code).where(BhsMatrixRecord.status == "ACTIVE")
+        ).all()
+    )
+    master_codes.update(
+        db.scalars(
+            select(CptCredentialMapping.cpt_code).where(CptCredentialMapping.status == "ACTIVE")
+        ).all()
+    )
+    if not master_codes:
+        return _rule(
+            "CPT-001",
+            "CPT code present",
+            "HIGH",
+            True,
+            "Fallback POC Logic: CPT code(s): "
+            f"{', '.join(cpt_codes)}. No active CPT master data configured.",
+            "CPT code is missing",
+            "Add the CPT or service code to the claim or supporting document.",
+        )
+
+    matched = sorted(set(cpt_codes) & master_codes)
+    fallback_known_codes = [code for code in cpt_codes if code in CPT_LICENSE_STATE_MAP]
+    if not matched and fallback_known_codes:
+        return _rule(
+            "CPT-001",
+            "CPT code present",
+            "HIGH",
+            True,
+            "Fallback POC Logic: CPT code(s): "
+            f"{', '.join(fallback_known_codes)} are known POC fallback codes.",
+            "CPT code is missing",
+            "Add the CPT or service code to the claim or supporting document.",
+        )
+    return _rule(
+        "CPT-001",
+        "CPT code present",
+        "HIGH",
+        bool(matched),
+        f"Master Data: CPT code(s) {', '.join(matched)} found in active masters."
+        if matched
+        else None,
+        f"CPT code(s) {', '.join(cpt_codes)} are not configured in active master data",
+        "Add the CPT code to BHS Matrix or CPT Credential masters, or correct the claim code.",
+    )
+
+
+def _credential_rule(db: Session, claim: Claim, cpt_codes: list[str]) -> RuleEvaluation:
+    if not cpt_codes:
+        return _rule(
+            "CRED-001",
+            "Provider license allowed",
+            "HIGH",
+            False,
+            None,
+            "Provider credential cannot be validated without a CPT code",
+            "Add the CPT code and verify provider credentialing.",
+        )
+
+    master_mappings = _active_cpt_mappings(db, cpt_codes)
+    provider_credentials = _provider_credential_candidates(claim)
+    if master_mappings:
+        allowed_credentials = {mapping.license.upper() for mapping in master_mappings}
+        matched = sorted(provider_credentials & allowed_credentials)
+        if matched:
+            return _rule(
+                "CRED-001",
+                "Provider license allowed",
+                "HIGH",
+                True,
+                "Master Data: provider credential "
+                f"{', '.join(matched)} allowed for CPT {', '.join(cpt_codes)}.",
+                "Provider credential is not allowed for the CPT code",
+                "Update provider credentialing or CPT Credential master data.",
+            )
+
+    fallback = _credential_fallback_rule(claim, cpt_codes)
+    if master_mappings and fallback.passed:
+        return _rule(
+            "CRED-001",
+            "Provider license allowed",
+            "HIGH",
+            True,
+            "Fallback POC Logic: provider credential was not matched to CPT Credential master "
+            f"data, so license state fallback accepted CPT {', '.join(cpt_codes)}.",
+            "Provider license state or active status is not allowed for the CPT code",
+            "Capture provider clinical credential or update CPT Credential master data.",
+        )
+    return fallback
+
+
+def _credential_fallback_rule(claim: Claim, cpt_codes: list[str]) -> RuleEvaluation:
     provider_state = claim.provider.license_state.upper() if claim.provider else ""
     provider_active = bool(claim.provider and claim.provider.is_active)
     allowed_states = set().union(
@@ -284,6 +377,83 @@ def _credential_rule(claim: Claim, cpt_codes: list[str]) -> RuleEvaluation:
         else None,
         "Provider license state or active status is not allowed for the CPT code",
         "Verify provider credentialing, license state, and CPT eligibility.",
+    )
+
+
+def _pos_rule(db: Session, cpt_codes: list[str], place_of_service: str | None) -> RuleEvaluation:
+    bhs_records = _active_bhs_records(db, cpt_codes)
+    if bhs_records:
+        allowed_places = set().union(
+            *(_places_of_service(record.allowed_places_of_service) for record in bhs_records)
+        )
+        passed = bool(place_of_service) and place_of_service in allowed_places
+        return _rule(
+            "POS-001",
+            "Place of service valid",
+            "MEDIUM",
+            passed,
+            "Master Data: place of service "
+            f"{place_of_service} allowed by BHS Matrix for CPT {', '.join(cpt_codes)}."
+            if passed
+            else None,
+            "Place of service is missing or not allowed by active BHS Matrix records",
+            "Update the place of service or BHS Matrix allowed places for this CPT.",
+        )
+
+    passed = place_of_service in VALID_PLACE_OF_SERVICE
+    return _rule(
+        "POS-001",
+        "Place of service valid",
+        "MEDIUM",
+        passed,
+        f"Fallback POC Logic: place of service {place_of_service} is in the default allowed set."
+        if passed
+        else None,
+        "Place of service is missing or invalid",
+        "Add a valid place of service code.",
+    )
+
+
+def _diagnosis_rule(
+    db: Session,
+    cpt_codes: list[str],
+    diagnosis_codes: list[str],
+) -> RuleEvaluation:
+    if not diagnosis_codes:
+        return _rule(
+            "DX-001",
+            "Diagnosis code present",
+            "HIGH",
+            False,
+            None,
+            "Diagnosis code is missing",
+            "Add at least one diagnosis code.",
+        )
+    bhs_records = _active_bhs_records(db, cpt_codes)
+    allowed_codes = {record.icd10.upper() for record in bhs_records if record.icd10}
+    if allowed_codes:
+        matched = sorted(set(diagnosis_codes) & allowed_codes)
+        return _rule(
+            "DX-001",
+            "Diagnosis code present",
+            "HIGH",
+            bool(matched),
+            "Master Data: diagnosis code "
+            f"{', '.join(matched)} matches BHS Matrix for CPT {', '.join(cpt_codes)}."
+            if matched
+            else None,
+            "Diagnosis code is not mapped to this CPT in active BHS Matrix records",
+            "Correct the diagnosis code or update BHS Matrix ICD-10 mapping.",
+        )
+
+    return _rule(
+        "DX-001",
+        "Diagnosis code present",
+        "HIGH",
+        True,
+        f"Fallback POC Logic: diagnosis code(s): {', '.join(diagnosis_codes)}.",
+        "Diagnosis code is missing",
+        "Add at least one diagnosis code.",
     )
 
 
@@ -307,3 +477,45 @@ def _diagnosis_codes(claim: Claim, extracted_fields: ExtractedClaimFields) -> li
     if claim.diagnosis_code:
         return [claim.diagnosis_code.upper()]
     return extracted_fields.diagnosis_codes
+
+
+def _active_bhs_records(db: Session, cpt_codes: list[str]) -> list[BhsMatrixRecord]:
+    if not cpt_codes:
+        return []
+    return list(
+        db.scalars(
+            select(BhsMatrixRecord).where(
+                BhsMatrixRecord.status == "ACTIVE",
+                BhsMatrixRecord.proc_code.in_(cpt_codes),
+            )
+        )
+    )
+
+
+def _active_cpt_mappings(db: Session, cpt_codes: list[str]) -> list[CptCredentialMapping]:
+    if not cpt_codes:
+        return []
+    return list(
+        db.scalars(
+            select(CptCredentialMapping).where(
+                CptCredentialMapping.status == "ACTIVE",
+                CptCredentialMapping.cpt_code.in_(cpt_codes),
+            )
+        )
+    )
+
+
+def _provider_credential_candidates(claim: Claim) -> set[str]:
+    if not claim.provider:
+        return set()
+    values = {
+        claim.provider.license_type,
+        claim.provider.license_number,
+        claim.provider.license_state,
+        claim.provider.specialty,
+    }
+    return {value.strip().upper() for value in values if value}
+
+
+def _places_of_service(value: str) -> set[str]:
+    return {part.strip() for part in value.split(",") if part.strip()}

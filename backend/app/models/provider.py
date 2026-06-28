@@ -22,6 +22,7 @@ class Provider(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     npi: Mapped[str] = mapped_column(String(20), nullable=False)
     license_number: Mapped[str] = mapped_column(String(64), nullable=False)
+    license_type: Mapped[str | None] = mapped_column(String(80))
     license_state: Mapped[str] = mapped_column(String(2), nullable=False)
     specialty: Mapped[str | None] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

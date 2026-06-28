@@ -4,19 +4,21 @@ from collections.abc import AsyncGenerator, Generator
 
 import httpx
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 os.environ["AUTO_CREATE_TABLES"] = "false"
 os.environ["DATABASE_URL"] = "sqlite+pysqlite://"
 os.environ["JWT_SECRET_KEY"] = "test-secret"
+os.environ["MFA_ENABLED"] = "false"
 
 from app.core.config import settings  # noqa: E402
 from app.core.database import Base, get_db  # noqa: E402
 from app.core.security import get_password_hash  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models import Organization, Rule, User  # noqa: E402
+from app.models import Organization, Role, Rule, User  # noqa: E402
+from app.services.rbac import ensure_rbac_seed_data  # noqa: E402
 from app.services.rule_engine import DEFAULT_RULES  # noqa: E402
 
 
@@ -59,15 +61,25 @@ def client(tmp_path) -> Generator[APIClient, None, None]:
     Base.metadata.create_all(bind=engine)
 
     with testing_session_local() as db:
+        ensure_rbac_seed_data(db)
         organization = Organization(name="Test Health")
         db.add(organization)
         db.flush()
+        super_admin_role = db.scalar(
+            select(Role).where(Role.organization_id.is_(None), Role.name == "SUPER_ADMIN")
+        )
+        password_hash = get_password_hash("Admin123!")
         db.add(
             User(
                 organization_id=organization.id,
+                role_id=super_admin_role.id if super_admin_role else None,
                 email="admin@example.com",
+                first_name="Admin",
+                last_name="User",
                 full_name="Admin User",
-                hashed_password=get_password_hash("Admin123!"),
+                password_hash=password_hash,
+                hashed_password=password_hash,
+                role="SUPER_ADMIN",
                 is_admin=True,
                 is_active=True,
             )
@@ -84,6 +96,7 @@ def client(tmp_path) -> Generator[APIClient, None, None]:
             db.close()
 
     app = create_app()
+    app.state.testing_session_local = testing_session_local
     app.dependency_overrides[get_db] = override_get_db
     yield APIClient(app)
     app.dependency_overrides.clear()
