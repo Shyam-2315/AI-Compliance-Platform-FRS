@@ -39,7 +39,17 @@ from app.services.pdf import simple_pdf
 from app.services.rule_engine import validate_claim, validation_payload
 
 router = APIRouter()
-ALLOWED_UPLOAD_SUFFIXES = {".txt", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
+ALLOWED_UPLOAD_SUFFIXES = {
+    ".txt",
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".tif",
+    ".tiff",
+    ".bmp",
+    ".docx",
+}
 ALLOWED_UPLOAD_CONTENT_TYPES = {
     "text/plain",
     "application/pdf",
@@ -47,6 +57,7 @@ ALLOWED_UPLOAD_CONTENT_TYPES = {
     "image/jpeg",
     "image/tiff",
     "image/bmp",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 
 

@@ -26,7 +26,7 @@ def seed_database() -> None:
     from app.core.security import get_password_hash
     from app.models import BhsMatrixRecord, CptCredentialMapping, Organization, Role, Rule, User
     from app.services.rbac import ensure_rbac_seed_data
-    from app.services.rule_engine import DEFAULT_RULES
+    from app.services.rule_engine import ROADMAP_RULES
 
     with SessionLocal() as db:
         ensure_rbac_seed_data(db)
@@ -73,9 +73,9 @@ def seed_database() -> None:
                 user.role = "SUPER_ADMIN"
 
         existing_codes = set(db.scalars(select(Rule.code)).all())
-        for rule in DEFAULT_RULES:
+        for rule in ROADMAP_RULES:
             if rule["code"] not in existing_codes:
-                db.add(Rule(**rule, is_active=True))
+                db.add(Rule(**rule))
 
         if not db.scalar(select(BhsMatrixRecord).where(BhsMatrixRecord.bhs_id == "BHS-DEMO-90834")):
             db.add(

@@ -5,3 +5,11 @@
 __pycache__/
 *.py[cod]
 uploads/
+backend/.env
+frontend/.env
+node_modules/
+frontend/.output/
+frontend/.wrangler/
+backend/uploads/
+__pycache__/
+.pytest_cache/

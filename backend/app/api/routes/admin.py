@@ -1,20 +1,19 @@
-import logging
-import secrets
-from uuid import uuid4
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, require_super_admin
-from app.core.config import settings
 from app.core.security import get_password_hash
-from app.models import Organization, Role, User
+from app.models import Organization, User
 from app.schemas.management import OrganizationCreate, OrganizationRead, OrganizationUpdate
 from app.services.audit import write_audit_log
 from app.services.notifications import create_notification
+from app.services.organization_registration import (
+    create_pending_organization_with_admin,
+    generate_temporary_password,
+    log_debug_secret,
+)
 
 router = APIRouter(dependencies=[Depends(require_super_admin)])
-logger = logging.getLogger(__name__)
 
 
 @router.get("/organizations", response_model=list[OrganizationRead])
@@ -36,70 +35,49 @@ async def create_organization(
     db: DbSession,
     current_user: CurrentUser,
 ) -> Organization:
-    existing = db.scalar(select(Organization).where(Organization.email == str(payload.email)))
-    if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="Organization email exists"
+    try:
+        registration = create_pending_organization_with_admin(
+            db,
+            name=payload.name,
+            email=str(payload.email),
+            contact_number=payload.contact_number,
+            contact_person_first_name=payload.contact_person_first_name,
+            contact_person_last_name=payload.contact_person_last_name,
+            state=payload.state,
+            city=payload.city,
+            zip_code=payload.zip_code,
+            address=payload.address,
         )
-    org = Organization(
-        code=_organization_code(),
-        name=payload.name,
-        email=str(payload.email),
-        contact_number=payload.contact_number,
-        contact_person_first_name=payload.contact_person_first_name,
-        contact_person_last_name=payload.contact_person_last_name,
-        state=payload.state,
-        city=payload.city,
-        zip_code=payload.zip_code,
-        address=payload.address,
-        status="INACTIVE",
-        invitation_status="PENDING",
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    log_debug_secret(
+        "Organization admin invitation temporary password",
+        registration.primary_admin.email,
+        registration.temporary_password,
     )
-    db.add(org)
-    db.flush()
-    org_admin_role = db.scalar(
-        select(Role).where(Role.organization_id.is_(None), Role.name == "ORG_ADMIN")
-    )
-    temp_password = _temporary_password()
-    password_hash = get_password_hash(temp_password)
-    admin_user = User(
-        organization_id=org.id,
-        role_id=org_admin_role.id if org_admin_role else None,
-        first_name=payload.contact_person_first_name,
-        last_name=payload.contact_person_last_name,
-        email=str(payload.email),
-        full_name=f"{payload.contact_person_first_name} {payload.contact_person_last_name}",
-        password_hash=password_hash,
-        hashed_password=password_hash,
-        role="ORG_ADMIN",
-        status="INACTIVE",
-        invitation_status="PENDING",
-        is_first_login=True,
-        is_active=True,
-    )
-    db.add(admin_user)
-    db.flush()
-    _log_invite("Organization admin invitation", admin_user.email, temp_password)
     write_audit_log(
         db,
         current_user,
         "organization.created",
         "organization",
-        org.id,
-        details=f"Created organization {org.name}",
+        registration.organization.id,
+        details=f"Created organization {registration.organization.name}",
         module="ORGANIZATIONS",
     )
     create_notification(
         db,
-        organization_id=org.id,
-        user_id=admin_user.id,
+        organization_id=registration.organization.id,
+        user_id=registration.primary_admin.id,
         title="Organization created",
-        message=f"{org.name} was created and an admin invitation is pending.",
+        message=(
+            f"{registration.organization.name} was created and an admin invitation is pending."
+        ),
         type="ORGANIZATION_CREATED",
     )
     db.commit()
-    db.refresh(org)
-    return org
+    db.refresh(registration.organization)
+    return registration.organization
 
 
 @router.get("/organizations/{organization_id}", response_model=OrganizationRead)
@@ -163,13 +141,17 @@ async def resend_organization_invite(
     org.invitation_status = "PENDING"
     admin = db.scalar(select(User).where(User.organization_id == org.id, User.role == "ORG_ADMIN"))
     if admin:
-        temp_password = _temporary_password()
+        temp_password = generate_temporary_password()
         password_hash = get_password_hash(temp_password)
         admin.password_hash = password_hash
         admin.hashed_password = password_hash
         admin.invitation_status = "PENDING"
         admin.is_first_login = True
-        _log_invite("Organization admin invite resent", admin.email, temp_password)
+        log_debug_secret(
+            "Organization admin invite resent temporary password",
+            admin.email,
+            temp_password,
+        )
     write_audit_log(
         db,
         current_user,
@@ -189,16 +171,3 @@ def _organization_or_404(db: DbSession, organization_id: int) -> Organization:
     if org is None or org.status == "DELETED":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
     return org
-
-
-def _organization_code() -> str:
-    return f"ORG-{uuid4().hex[:8].upper()}"
-
-
-def _temporary_password() -> str:
-    return f"Temp{secrets.randbelow(9000) + 1000}!"
-
-
-def _log_invite(label: str, email: str, temp_password: str) -> None:
-    if settings.debug or settings.environment.lower() in {"local", "development", "dev", "test"}:
-        logger.warning("%s for %s temporary password: %s", label, email, temp_password)

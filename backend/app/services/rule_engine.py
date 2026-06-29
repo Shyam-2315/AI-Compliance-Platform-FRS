@@ -58,6 +58,78 @@ DEFAULT_RULES = [
         "description": "Documentation includes DLA-20 alignment evidence.",
     },
 ]
+ROADMAP_RULE_PLACEHOLDERS = [
+    {
+        "code": "TP-001",
+        "name": "Treatment plan recency",
+        "description": "Beta placeholder for treatment plan recency validation.",
+        "is_active": False,
+    },
+    {
+        "code": "TP-002",
+        "name": "Treatment goals linked to service",
+        "description": "Beta placeholder for treatment plan goal-to-service linkage validation.",
+        "is_active": False,
+    },
+    {
+        "code": "COD-001",
+        "name": "Diagnosis-to-service coding alignment",
+        "description": "Beta placeholder for ICD-10 to CPT coding alignment validation.",
+        "is_active": False,
+    },
+    {
+        "code": "BILL-001",
+        "name": "Billing units and duration policy",
+        "description": "Beta placeholder for payer-specific billing unit policy validation.",
+        "is_active": False,
+    },
+    {
+        "code": "BILL-002",
+        "name": "Duplicate billing screen",
+        "description": "Beta placeholder for duplicate billing detection.",
+        "is_active": False,
+    },
+    {
+        "code": "DOC-002",
+        "name": "Progress note completeness",
+        "description": "Beta placeholder for structured progress note completeness validation.",
+        "is_active": False,
+    },
+    {
+        "code": "DOC-003",
+        "name": "Service date documented",
+        "description": "Beta placeholder for service date documentation validation.",
+        "is_active": False,
+    },
+    {
+        "code": "CRED-002",
+        "name": "Credential expiry and standing",
+        "description": "Beta placeholder for credential expiration and standing validation.",
+        "is_active": False,
+    },
+    {
+        "code": "TRVL-001",
+        "name": "Travel documentation justification",
+        "description": "Beta placeholder for travel-time and mileage documentation validation.",
+        "is_active": False,
+    },
+    {
+        "code": "DLA-002",
+        "name": "DLA-20 scoring recency",
+        "description": "Beta placeholder for DLA-20 scoring recency validation.",
+        "is_active": False,
+    },
+    {
+        "code": "FRD-001",
+        "name": "Fraud duplicate pattern screen",
+        "description": "Beta placeholder for duplicate member/provider/date fraud detection.",
+        "is_active": False,
+    },
+]
+ROADMAP_RULES = [
+    *[{**rule, "is_active": True} for rule in DEFAULT_RULES],
+    *ROADMAP_RULE_PLACEHOLDERS,
+]
 
 VALID_PLACE_OF_SERVICE = {"02", "03", "10", "11", "12", "53", "57"}
 REQUIRED_DOCUMENT_TYPES = {"clinical_note", "assessment", "treatment_plan", "progress_note"}
@@ -93,10 +165,17 @@ class RuleEvaluation:
 
 
 def ensure_default_rules(db: Session) -> None:
-    existing_codes = set(db.scalars(select(Rule.code)).all())
-    for rule in DEFAULT_RULES:
-        if rule["code"] not in existing_codes:
-            db.add(Rule(**rule, is_active=True))
+    existing_by_code = {
+        rule.code: rule for rule in db.scalars(select(Rule).where(Rule.code.is_not(None))).all()
+    }
+    for rule in ROADMAP_RULES:
+        existing = existing_by_code.get(rule["code"])
+        if existing is None:
+            db.add(Rule(**rule))
+            continue
+        existing.name = rule["name"]
+        existing.description = rule["description"]
+        existing.is_active = bool(rule.get("is_active", True))
     db.commit()
 
 

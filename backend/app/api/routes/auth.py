@@ -307,11 +307,12 @@ def _validate_new_password_fields(new_password: str, confirm_password: str) -> N
 
 
 def _can_return_debug_secret() -> bool:
-    return settings.debug or settings.environment.lower() in {"local", "development", "dev", "test"}
+    return settings.debug
 
 
 def _log_local_secret(label: str, email: str, secret: str) -> None:
-    logger.warning("%s for %s: %s", label, email, secret)
+    if settings.debug:
+        logger.warning("%s for %s: %s", label, email, secret)
 
 
 def _as_utc(value: datetime) -> datetime:

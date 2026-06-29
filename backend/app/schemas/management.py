@@ -17,6 +17,18 @@ class OrganizationCreate(BaseModel):
     address: str | None = None
 
 
+class PublicOrganizationRegistrationCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    email: EmailStr
+    contact_number: str = Field(min_length=1, max_length=40)
+    contact_person_first_name: str = Field(min_length=1, max_length=100)
+    contact_person_last_name: str = Field(min_length=1, max_length=100)
+    state: str = Field(min_length=1, max_length=80)
+    city: str = Field(min_length=1, max_length=120)
+    zip_code: str = Field(min_length=1, max_length=20)
+    address: str = Field(min_length=1, max_length=255)
+
+
 class OrganizationUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     email: EmailStr | None = None
@@ -45,6 +57,14 @@ class OrganizationRead(TimestampedSchema):
     address: str | None = None
     status: str
     invitation_status: str
+
+
+class PublicOrganizationRegistrationResponse(BaseModel):
+    organization_id: int
+    organization_name: str
+    status: str
+    invitation_status: str
+    message: str
 
 
 class UserCreate(BaseModel):

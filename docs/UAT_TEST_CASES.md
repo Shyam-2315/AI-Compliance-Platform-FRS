@@ -4,6 +4,9 @@ Status values are intended for client/UAT tracking during beta review.
 
 | Test ID | Module | Scenario | Steps | Expected Result | Status |
 | --- | --- | --- | --- | --- | --- |
+| LAND-001 | Public Landing | View unauthenticated landing page | 1. Open `/` without a token.<br>2. Review page content and CTA buttons. | Public landing page loads without redirecting to `/login` and shows `Login`, `Sign Up / Request Access`, and `Create Organization`. | Pending |
+| SIGN-001 | Public Access | Review signup/request access options | 1. Open `/signup`.<br>2. Review each option card. | Page clearly routes users to login, create organization, or contact an administrator. | Pending |
+| ORG-PUB-001 | Public Organization Registration | Submit a new organization request | 1. Open `/create-organization`.<br>2. Complete all required fields.<br>3. Submit. | Organization request is created with `INACTIVE` status and `PENDING` invitation status, without exposing credentials in the response UI. | Pending |
 | AUTH-001 | Authentication | Login with valid Super Admin credentials | 1. Open `/login`.<br>2. Enter `admin@example.com` / `Admin123!`.<br>3. Submit. | User is authenticated and lands on the dashboard. | Pending |
 | AUTH-002 | Authentication | Login rejected with invalid password | 1. Open `/login`.<br>2. Enter valid email and invalid password.<br>3. Submit. | User remains on login page and sees a clear error message. | Pending |
 | MFA-001 | MFA | Complete MFA verification when enabled | 1. Enable `MFA_ENABLED=true`.<br>2. Login with valid credentials.<br>3. Enter OTP from local debug flow/backend log.<br>4. Submit. | User receives access token and reaches the dashboard. | Pending |
@@ -32,3 +35,18 @@ Status values are intended for client/UAT tracking during beta review.
 | NOTIF-001 | Notifications | Mark notification as read | 1. Open notification bell.<br>2. Open an unread notification. | Notification read state updates and unread count decreases. | Pending |
 | SEC-001 | Security | Confirm inactive/deleted users cannot access protected APIs | 1. Disable or delete a user.<br>2. Reuse existing token or log in again.<br>3. Access protected route. | Access is rejected. | Pending |
 | SEC-002 | Security | Confirm protected export endpoints require authentication | 1. Open a report/audit/claim export URL without a token. | Request is rejected with authentication error. | Pending |
+
+## Current Beta Limitations for UAT
+
+- OCR is demo-first unless Azure OCR is configured.
+- DOCX extraction is basic text-only parsing in beta mode.
+- Excel export is not implemented; CSV and PDF exports are supported.
+- Notification delivery is in-app only; SMTP/email delivery remains a production task.
+
+## Production Requirements Reminder
+
+- Use managed PostgreSQL in production.
+- Set `DEBUG=false`, `AUTO_CREATE_TABLES=false`, and `MFA_ENABLED=true`.
+- Provide a non-default `JWT_SECRET_KEY`.
+- Restrict `CORS_ALLOWED_ORIGINS`.
+- Configure SMTP, storage, monitoring, backups, and client-specific BAA/security controls.

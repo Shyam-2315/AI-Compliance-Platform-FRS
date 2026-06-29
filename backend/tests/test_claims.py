@@ -1,3 +1,6 @@
+from io import BytesIO
+from zipfile import ZipFile
+
 from conftest import APIClient
 
 COMPLIANT_NOTE = b"""
@@ -80,6 +83,52 @@ def upload_note(
     return response
 
 
+def docx_bytes(text: str) -> bytes:
+    relationship_type = (
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+        "officeDocument"
+    )
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            (
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                "<Default Extension=\"rels\" "
+                "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                "<Override PartName=\"/word/document.xml\" "
+                "ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+                "</Types>"
+            ),
+        )
+        archive.writestr(
+            "_rels/.rels",
+            (
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                "<Relationships "
+                "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                f"<Relationship Id=\"rId1\" Type=\"{relationship_type}\" "
+                "Target=\"word/document.xml\"/>"
+                "</Relationships>"
+            ),
+        )
+        paragraphs = "".join(
+            f"<w:p><w:r><w:t>{line}</w:t></w:r></w:p>"
+            for line in text.splitlines()
+            if line.strip()
+        )
+        archive.writestr(
+            "word/document.xml",
+            f"""<?xml version="1.0" encoding="UTF-8"?>
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+              <w:body>{paragraphs}</w:body>
+            </w:document>""",
+        )
+    return buffer.getvalue()
+
+
 def test_upload_txt_document_extracts_text(
     client: APIClient,
     auth_headers: dict[str, str],
@@ -97,6 +146,36 @@ def test_upload_txt_document_extracts_text(
     assert "CPT: 90837" in document["extracted_text"]
     assert document["ocr_error"] is None
     assert document["uploaded_at"] is not None
+
+
+def test_upload_docx_document_extracts_text(
+    client: APIClient,
+    auth_headers: dict[str, str],
+) -> None:
+    provider_id = create_provider(client, auth_headers)
+    patient_id = create_patient(client, auth_headers)
+    claim_id = create_claim(client, auth_headers, provider_id, patient_id)
+
+    response = client.post(
+        f"/api/claims/{claim_id}/documents",
+        headers=auth_headers,
+        data={"document_type": "progress_note"},
+        files={
+            "file": (
+                "note.docx",
+                docx_bytes(
+                    "Treatment Plan\nProgress Note\nDiagnosis Code: F41.1\nCPT Code: 90837"
+                ),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+
+    assert response.status_code == 201
+    document = response.json()
+    assert document["ocr_status"] == "PROCESSED"
+    assert document["extraction_source"] == "DOCX_TEXT"
+    assert "CPT Code: 90837" in document["extracted_text"]
 
 
 def test_validate_claim_with_complete_compliant_text(

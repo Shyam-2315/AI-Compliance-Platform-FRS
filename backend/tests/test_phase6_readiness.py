@@ -5,7 +5,7 @@ import pytest
 from conftest import APIClient
 
 from app.core.config import Settings
-from app.models import Claim
+from app.models import Claim, Rule
 
 
 def _provider(client: APIClient, headers: dict[str, str]) -> int:
@@ -229,3 +229,31 @@ def test_demo_seed_script_is_idempotent(client: APIClient, monkeypatch) -> None:
     with client.app.state.testing_session_local() as db:
         count = db.query(Claim).filter(Claim.claim_number == "DEMO-COMPLIANT-001").count()
         assert count == 1
+
+
+def test_roadmap_rule_placeholders_seed_without_affecting_active_scoring(
+    client: APIClient,
+    auth_headers: dict[str, str],
+) -> None:
+    from test_claims import create_claim, create_patient, create_provider, upload_note
+
+    provider_id = create_provider(client, auth_headers)
+    patient_id = create_patient(client, auth_headers)
+    claim_id = create_claim(
+        client,
+        auth_headers,
+        provider_id,
+        patient_id,
+        claim_number="RULEMAP-001",
+    )
+    upload_note(client, auth_headers, claim_id)
+
+    response = client.post(f"/api/claims/{claim_id}/validate", headers=auth_headers)
+
+    assert response.status_code == 200
+    assert len(response.json()["passed_rules"]) == 8
+    with client.app.state.testing_session_local() as db:
+        rules = {rule.code: rule.is_active for rule in db.query(Rule).all()}
+        assert len(rules) >= 19
+        assert rules["TP-001"] is False
+        assert rules["FRD-001"] is False

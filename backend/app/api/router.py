@@ -11,6 +11,7 @@ from app.api.routes import (
     patients,
     permissions,
     providers,
+    public,
     reports,
     roles,
     team,
@@ -18,6 +19,7 @@ from app.api.routes import (
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(public.router, prefix="/public", tags=["public"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(team.router, prefix="/team", tags=["team"])
 api_router.include_router(roles.router, prefix="/roles", tags=["roles"])

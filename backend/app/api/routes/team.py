@@ -189,5 +189,5 @@ def _temporary_password() -> str:
 
 
 def _log_invite(email: str, temp_password: str) -> None:
-    if settings.debug or settings.environment.lower() in {"local", "development", "dev", "test"}:
+    if settings.debug:
         logger.warning("User invitation for %s temporary password: %s", email, temp_password)

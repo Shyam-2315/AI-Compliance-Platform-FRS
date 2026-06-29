@@ -112,7 +112,8 @@ def upgrade() -> None:
         "audit_logs", sa.Column("ip_address", sa.String(length=80), nullable=True)
     )
     if _has_column("audit_logs", "organization_id"):
-        op.alter_column("audit_logs", "organization_id", nullable=True)
+        with op.batch_alter_table("audit_logs", recreate="auto") as batch_op:
+            batch_op.alter_column("organization_id", nullable=True)
 
 
 def downgrade() -> None:

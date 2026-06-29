@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
+from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 
 from app.core.config import settings
 
@@ -12,6 +14,7 @@ OCR_SKIPPED = "SKIPPED"
 SOURCE_TEXT_FILE = "TEXT_FILE"
 SOURCE_PDF_TEXT = "PDF_TEXT"
 SOURCE_IMAGE_OCR = "IMAGE_OCR"
+SOURCE_DOCX_TEXT = "DOCX_TEXT"
 SOURCE_FALLBACK = "FALLBACK"
 
 
@@ -40,6 +43,12 @@ class LocalOCRProvider:
                 return self._extract_txt(file_path)
             if suffix == ".pdf" or content_type == "application/pdf":
                 return self._extract_pdf(file_path)
+            if (
+                suffix == ".docx"
+                or content_type
+                == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            ):
+                return self._extract_docx(file_path)
             if suffix in {".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"}:
                 return self._extract_image(file_path)
 
@@ -128,6 +137,56 @@ class LocalOCRProvider:
             )
         except Exception as exc:
             return OCRResult("", OCR_FAILED, str(exc), extraction_source=SOURCE_IMAGE_OCR)
+
+    def _extract_docx(self, path: Path) -> OCRResult:
+        try:
+            with ZipFile(path) as archive:
+                xml_bytes = archive.read("word/document.xml")
+        except KeyError:
+            return OCRResult(
+                "",
+                OCR_FAILED,
+                "DOCX document.xml is missing",
+                extraction_source=SOURCE_DOCX_TEXT,
+            )
+        except BadZipFile:
+            return OCRResult(
+                "",
+                OCR_FAILED,
+                "Invalid DOCX file",
+                extraction_source=SOURCE_DOCX_TEXT,
+            )
+        except Exception as exc:
+            return OCRResult("", OCR_FAILED, str(exc), extraction_source=SOURCE_DOCX_TEXT)
+
+        try:
+            namespace = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+            root = ElementTree.fromstring(xml_bytes)
+            paragraphs: list[str] = []
+            for paragraph in root.findall(".//w:p", namespace):
+                fragments = [
+                    node.text.strip()
+                    for node in paragraph.findall(".//w:t", namespace)
+                    if node.text and node.text.strip()
+                ]
+                if fragments:
+                    paragraphs.append("".join(fragments))
+            extracted_text = "\n".join(paragraphs).strip()
+            if not extracted_text:
+                return OCRResult(
+                    "",
+                    OCR_SKIPPED,
+                    "DOCX contains no extractable text",
+                    extraction_source=SOURCE_DOCX_TEXT,
+                )
+            return OCRResult(
+                extracted_text,
+                OCR_PROCESSED,
+                ocr_confidence=0.99,
+                extraction_source=SOURCE_DOCX_TEXT,
+            )
+        except Exception as exc:
+            return OCRResult("", OCR_FAILED, str(exc), extraction_source=SOURCE_DOCX_TEXT)
 
 
 class AzureDocumentIntelligenceProvider:

@@ -1,8 +1,8 @@
-# AI-Powered Quality Assurance and Compliance Platform
+# AI-Powered Healthcare Compliance & Documentation Audit Platform
 
 Prepared for Hopkins Consulting & Co. and Asha F. Hopkins, LICSW.
 
-This repository contains the beta delivery build of the AI-Powered Quality Assurance and Compliance Platform. It supports a complete local demo workflow across authentication, RBAC, organization management, providers, patients, claims, OCR, validation, AI findings, reviewer decisions, reports, notifications, audit logs, and exports.
+This repository contains the final beta delivery build of the AI-Powered Healthcare Compliance & Documentation Audit Platform. It supports a complete local demo workflow across the public landing experience, invitation-based access, organization onboarding, authentication, RBAC, providers, patients, claims, OCR, validation, AI findings, reviewer decisions, reports, notifications, audit logs, and exports.
 
 ## Project Overview
 
@@ -17,6 +17,8 @@ The platform audits behavioral health claim documentation against configurable c
 ## Key Features
 
 - JWT authentication with optional MFA
+- Public landing page and invitation-based signup/request-access flow
+- Public organization registration workflow with pending review
 - Password reset, change password, and first-time password setup
 - RBAC with Super Admin and organization-scoped roles
 - Organization management and team management
@@ -161,6 +163,8 @@ scripts/smoke_test_api.sh
 
 The smoke test verifies:
 
+- public landing page health check when `FRONTEND_BASE_URL` is provided
+- public organization registration
 - login and optional MFA
 - dashboard
 - optional Super Admin organization creation
@@ -226,10 +230,19 @@ This beta is designed with HIPAA-aligned controls in mind, including authenticat
 ## Known Limitations
 
 - OCR is optimized for local demo mode and best-effort extraction; production OCR integration remains configurable.
+- DOCX support is basic text extraction only; advanced formatting, tables, and embedded images are not parsed in beta mode.
 - Notification delivery is in-app; email/SMS delivery is not fully integrated.
 - PDF generation is functional for beta/demo use but not yet branded for final client production output.
+- Excel export is not implemented in this beta; CSV and PDF exports are the supported delivery formats.
 - Browser-native confirmation dialogs remain in some destructive flows.
 - Production deployment automation is documented but not fully provisioned in this repository.
+
+## Verified Beta Flows
+
+- Public landing page with `Login`, `Sign Up / Request Access`, and `Create Organization`
+- Super Admin flow: dashboard, organizations, users & access, masters, reports, notifications, audit logs
+- Organization Admin flow: team management, providers, patients, claims, reports, notifications, audit logs
+- Claim Analyst flow: create claim, upload document, OCR visibility, validation, AI findings, reviewer decision, claim PDF, reporting updates
 
 ## Recommended Beta Deployment Target
 

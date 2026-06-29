@@ -9,10 +9,13 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as MfaRouteImport } from './routes/mfa'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as FirstTimePasswordRouteImport } from './routes/first-time-password'
+import { Route as CreateOrganizationRouteImport } from './routes/create-organization'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedUsersAccessRouteImport } from './routes/_authenticated.users-access'
@@ -20,14 +23,19 @@ import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedProvidersRouteImport } from './routes/_authenticated.providers'
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated.patients'
 import { Route as AuthenticatedOrganizationsRouteImport } from './routes/_authenticated.organizations'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated.notifications'
 import { Route as AuthenticatedMastersRouteImport } from './routes/_authenticated.masters'
-import { Route as AuthenticatedFirstTimePasswordRouteImport } from './routes/_authenticated.first-time-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
 import { Route as AuthenticatedClaimsRouteImport } from './routes/_authenticated.claims'
 import { Route as AuthenticatedAuditLogsRouteImport } from './routes/_authenticated.audit-logs'
 import { Route as AuthenticatedSettingsChangePasswordRouteImport } from './routes/_authenticated.settings.change-password'
 import { Route as AuthenticatedClaimsClaimIdRouteImport } from './routes/_authenticated.claims.$claimId'
 
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -46,6 +54,16 @@ const LoginRoute = LoginRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FirstTimePasswordRoute = FirstTimePasswordRouteImport.update({
+  id: '/first-time-password',
+  path: '/first-time-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreateOrganizationRoute = CreateOrganizationRouteImport.update({
+  id: '/create-organization',
+  path: '/create-organization',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -84,17 +102,17 @@ const AuthenticatedOrganizationsRoute =
     path: '/organizations',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedMastersRoute = AuthenticatedMastersRouteImport.update({
   id: '/masters',
   path: '/masters',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedFirstTimePasswordRoute =
-  AuthenticatedFirstTimePasswordRouteImport.update({
-    id: '/first-time-password',
-    path: '/first-time-password',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -125,15 +143,18 @@ const AuthenticatedClaimsClaimIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/create-organization': typeof CreateOrganizationRoute
+  '/first-time-password': typeof FirstTimePasswordRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/mfa': typeof MfaRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/signup': typeof SignupRoute
   '/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/claims': typeof AuthenticatedClaimsRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/first-time-password': typeof AuthenticatedFirstTimePasswordRoute
   '/masters': typeof AuthenticatedMastersRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/organizations': typeof AuthenticatedOrganizationsRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/providers': typeof AuthenticatedProvidersRoute
@@ -144,15 +165,18 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/create-organization': typeof CreateOrganizationRoute
+  '/first-time-password': typeof FirstTimePasswordRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/mfa': typeof MfaRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/signup': typeof SignupRoute
   '/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/claims': typeof AuthenticatedClaimsRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/first-time-password': typeof AuthenticatedFirstTimePasswordRoute
   '/masters': typeof AuthenticatedMastersRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/organizations': typeof AuthenticatedOrganizationsRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/providers': typeof AuthenticatedProvidersRoute
@@ -165,15 +189,18 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/create-organization': typeof CreateOrganizationRoute
+  '/first-time-password': typeof FirstTimePasswordRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/mfa': typeof MfaRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/signup': typeof SignupRoute
   '/_authenticated/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/_authenticated/claims': typeof AuthenticatedClaimsRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/first-time-password': typeof AuthenticatedFirstTimePasswordRoute
   '/_authenticated/masters': typeof AuthenticatedMastersRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/organizations': typeof AuthenticatedOrganizationsRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
   '/_authenticated/providers': typeof AuthenticatedProvidersRoute
@@ -186,15 +213,18 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/create-organization'
+    | '/first-time-password'
     | '/forgot-password'
     | '/login'
     | '/mfa'
     | '/reset-password'
+    | '/signup'
     | '/audit-logs'
     | '/claims'
     | '/dashboard'
-    | '/first-time-password'
     | '/masters'
+    | '/notifications'
     | '/organizations'
     | '/patients'
     | '/providers'
@@ -205,15 +235,18 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/create-organization'
+    | '/first-time-password'
     | '/forgot-password'
     | '/login'
     | '/mfa'
     | '/reset-password'
+    | '/signup'
     | '/audit-logs'
     | '/claims'
     | '/dashboard'
-    | '/first-time-password'
     | '/masters'
+    | '/notifications'
     | '/organizations'
     | '/patients'
     | '/providers'
@@ -225,15 +258,18 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/create-organization'
+    | '/first-time-password'
     | '/forgot-password'
     | '/login'
     | '/mfa'
     | '/reset-password'
+    | '/signup'
     | '/_authenticated/audit-logs'
     | '/_authenticated/claims'
     | '/_authenticated/dashboard'
-    | '/_authenticated/first-time-password'
     | '/_authenticated/masters'
+    | '/_authenticated/notifications'
     | '/_authenticated/organizations'
     | '/_authenticated/patients'
     | '/_authenticated/providers'
@@ -246,14 +282,24 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  CreateOrganizationRoute: typeof CreateOrganizationRoute
+  FirstTimePasswordRoute: typeof FirstTimePasswordRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   MfaRoute: typeof MfaRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SignupRoute: typeof SignupRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -280,6 +326,20 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/first-time-password': {
+      id: '/first-time-password'
+      path: '/first-time-password'
+      fullPath: '/first-time-password'
+      preLoaderRoute: typeof FirstTimePasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/create-organization': {
+      id: '/create-organization'
+      path: '/create-organization'
+      fullPath: '/create-organization'
+      preLoaderRoute: typeof CreateOrganizationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -331,18 +391,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrganizationsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/masters': {
       id: '/_authenticated/masters'
       path: '/masters'
       fullPath: '/masters'
       preLoaderRoute: typeof AuthenticatedMastersRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/first-time-password': {
-      id: '/_authenticated/first-time-password'
-      path: '/first-time-password'
-      fullPath: '/first-time-password'
-      preLoaderRoute: typeof AuthenticatedFirstTimePasswordRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/dashboard': {
@@ -398,8 +458,8 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAuditLogsRoute: typeof AuthenticatedAuditLogsRoute
   AuthenticatedClaimsRoute: typeof AuthenticatedClaimsRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedFirstTimePasswordRoute: typeof AuthenticatedFirstTimePasswordRoute
   AuthenticatedMastersRoute: typeof AuthenticatedMastersRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedOrganizationsRoute: typeof AuthenticatedOrganizationsRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
   AuthenticatedProvidersRoute: typeof AuthenticatedProvidersRoute
@@ -412,8 +472,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAuditLogsRoute: AuthenticatedAuditLogsRoute,
   AuthenticatedClaimsRoute: AuthenticatedClaimsRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedFirstTimePasswordRoute: AuthenticatedFirstTimePasswordRoute,
   AuthenticatedMastersRoute: AuthenticatedMastersRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedOrganizationsRoute: AuthenticatedOrganizationsRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
   AuthenticatedProvidersRoute: AuthenticatedProvidersRoute,
@@ -430,10 +490,13 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  CreateOrganizationRoute: CreateOrganizationRoute,
+  FirstTimePasswordRoute: FirstTimePasswordRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   MfaRoute: MfaRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SignupRoute: SignupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -111,6 +111,22 @@ def test_forgot_password_request_returns_debug_token(client: APIClient) -> None:
     assert response.json()["debug_reset_token"]
 
 
+def test_debug_secrets_are_hidden_when_debug_disabled(client: APIClient, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "debug", False)
+    monkeypatch.setattr(settings, "mfa_enabled", True)
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "admin@example.com", "password": "Admin123!"},
+    )
+    forgot = client.post("/api/auth/forgot-password", json={"email": "admin@example.com"})
+
+    assert login.status_code == 200
+    assert login.json()["debug_otp"] is None
+    assert forgot.status_code == 200
+    assert forgot.json()["debug_reset_token"] is None
+
+
 def test_reset_password_success(client: APIClient) -> None:
     token = client.post(
         "/api/auth/forgot-password", json={"email": "admin@example.com"}

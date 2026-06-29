@@ -112,6 +112,15 @@ function LoginPage() {
             </a>
           </div>
 
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
+            <a href="/signup" className="font-medium text-slate-700 hover:underline">
+              Sign Up / Request Access
+            </a>
+            <a href="/create-organization" className="font-medium text-slate-700 hover:underline">
+              Create Organization
+            </a>
+          </div>
+
           <div className="mt-6 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3">
             <div className="font-medium text-slate-700 mb-1">Test credentials</div>
             <div>admin@example.com</div>

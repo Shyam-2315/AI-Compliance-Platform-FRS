@@ -1,7 +1,7 @@
 from conftest import APIClient
 
 from app.core.security import create_access_token
-from app.models import AuditLog, User
+from app.models import AuditLog, Notification, User
 
 
 def _create_org(client: APIClient, headers: dict[str, str], name: str = "Beta Health") -> dict:
@@ -59,6 +59,67 @@ def test_super_admin_can_create_organization_and_org_admin_user(
         assert admin.role == "ORG_ADMIN"
         assert admin.is_first_login is True
         assert admin.invitation_status == "PENDING"
+
+
+def test_public_registration_creates_pending_organization_admin_notification_and_audit(
+    client: APIClient,
+) -> None:
+    response = client.post(
+        "/api/public/organizations/register",
+        json={
+            "name": "Public Request Health",
+            "email": "public-request@example.com",
+            "contact_number": "555-0109",
+            "contact_person_first_name": "Asha",
+            "contact_person_last_name": "Hopkins",
+            "state": "MD",
+            "city": "Baltimore",
+            "zip_code": "21201",
+            "address": "100 Harbor Way",
+        },
+    )
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["organization_name"] == "Public Request Health"
+    assert payload["status"] == "INACTIVE"
+    assert payload["invitation_status"] == "PENDING"
+    assert "temporary_password" not in payload
+    assert "token" not in payload
+
+    with client.app.state.testing_session_local() as db:
+        admin = db.query(User).filter(User.email == "public-request@example.com").one()
+        assert admin.role == "ORG_ADMIN"
+        assert admin.status == "INACTIVE"
+        assert admin.is_first_login is True
+        actions = {log.action for log in db.query(AuditLog).all()}
+        assert "organization.registration_submitted" in actions
+        notifications = db.query(Notification).all()
+        assert any(item.type == "PUBLIC_ORGANIZATION_REGISTRATION" for item in notifications)
+
+
+def test_public_registration_rejects_duplicate_organization_email(client: APIClient) -> None:
+    payload = {
+        "name": "Duplicate Email Health",
+        "email": "duplicate-org@example.com",
+        "contact_number": "555-0108",
+        "contact_person_first_name": "Duplicate",
+        "contact_person_last_name": "Admin",
+        "state": "TX",
+        "city": "Austin",
+        "zip_code": "78701",
+        "address": "1 Main Street",
+    }
+
+    first = client.post("/api/public/organizations/register", json=payload)
+    duplicate = client.post(
+        "/api/public/organizations/register",
+        json={**payload, "name": "Duplicate Email Health Two"},
+    )
+
+    assert first.status_code == 201
+    assert duplicate.status_code == 409
+    assert "Organization email exists" in duplicate.json()["detail"]
 
 
 def test_role_creation_duplicate_rejection_and_assigned_role_delete_block(
@@ -142,6 +203,73 @@ def test_org_admin_cannot_access_another_org_provider_patient_or_claim(
     assert client.get(f"/api/providers/{provider_id}", headers=org_headers).status_code == 404
     assert client.get(f"/api/patients/{patient_id}", headers=org_headers).status_code == 404
     assert client.get(f"/api/claims/{claim_id}", headers=org_headers).status_code == 404
+
+
+def test_org_admin_can_manage_users_providers_patients_and_claims(
+    client: APIClient,
+    auth_headers: dict[str, str],
+) -> None:
+    org = _create_org(client, auth_headers, "Org Admin Ops")
+    with client.app.state.testing_session_local() as db:
+        org_admin = db.query(User).filter(User.organization_id == org["id"]).one()
+        org_admin_token = create_access_token(org_admin.id)
+    org_headers = {"Authorization": f"Bearer {org_admin_token}"}
+
+    roles_response = client.get("/api/roles", headers=org_headers)
+    assert roles_response.status_code == 200
+    claim_analyst_role = next(
+        role for role in roles_response.json() if role["name"] == "CLAIM_ANALYST"
+    )
+
+    user_response = client.post(
+        "/api/team/users",
+        headers=org_headers,
+        json={
+            "first_name": "Team",
+            "last_name": "Member",
+            "email": "team-member@example.com",
+            "role_id": claim_analyst_role["id"],
+        },
+    )
+    assert user_response.status_code == 201
+
+    provider_response = client.post(
+        "/api/providers",
+        headers=org_headers,
+        json={
+            "name": "Org Admin Provider",
+            "npi": "9191919191",
+            "license_number": "LIC-9191",
+            "license_type": "LICSW",
+            "license_state": "TX",
+        },
+    )
+    assert provider_response.status_code == 201
+    provider_id = provider_response.json()["id"]
+
+    patient_response = client.post(
+        "/api/patients",
+        headers=org_headers,
+        json={
+            "first_name": "Managed",
+            "last_name": "Patient",
+            "date_of_birth": "1990-01-01",
+            "member_id": "ORG-ADMIN-001",
+        },
+    )
+    assert patient_response.status_code == 201
+    patient_id = patient_response.json()["id"]
+
+    claim_response = client.post(
+        "/api/claims",
+        headers=org_headers,
+        json={
+            "provider_id": provider_id,
+            "patient_id": patient_id,
+            "claim_number": "ORG-ADMIN-CLM-001",
+        },
+    )
+    assert claim_response.status_code == 201
 
 
 def test_audit_log_created_for_organization_user_and_role_actions(

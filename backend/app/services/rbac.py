@@ -25,6 +25,51 @@ SYSTEM_ROLES = [
     "COMPLIANCE_AUDITOR",
     "VIEWER",
 ]
+SYSTEM_ROLE_PERMISSION_CODES = {
+    "SUPER_ADMIN": None,
+    "ORG_ADMIN": {
+        "DASHBOARD.VIEW",
+        "USERS.ALL",
+        "ROLES.ALL",
+        "PROVIDERS.ALL",
+        "PATIENTS.ALL",
+        "CLAIMS.ALL",
+        "REPORTS.VIEW",
+        "AUDIT_LOGS.VIEW",
+        "NOTIFICATIONS.VIEW",
+    },
+    "CLAIM_ANALYST": {
+        "DASHBOARD.VIEW",
+        "PROVIDERS.VIEW",
+        "PATIENTS.VIEW",
+        "CLAIMS.ALL",
+        "REPORTS.VIEW",
+        "NOTIFICATIONS.VIEW",
+    },
+    "QA_REVIEWER": {
+        "DASHBOARD.VIEW",
+        "CLAIMS.VIEW",
+        "CLAIMS.EDIT",
+        "REPORTS.VIEW",
+        "AUDIT_LOGS.VIEW",
+        "NOTIFICATIONS.VIEW",
+    },
+    "COMPLIANCE_AUDITOR": {
+        "DASHBOARD.VIEW",
+        "CLAIMS.VIEW",
+        "REPORTS.VIEW",
+        "AUDIT_LOGS.VIEW",
+        "NOTIFICATIONS.VIEW",
+    },
+    "VIEWER": {
+        "DASHBOARD.VIEW",
+        "PROVIDERS.VIEW",
+        "PATIENTS.VIEW",
+        "CLAIMS.VIEW",
+        "REPORTS.VIEW",
+        "NOTIFICATIONS.VIEW",
+    },
+}
 
 
 def ensure_rbac_seed_data(db: Session) -> None:
@@ -40,9 +85,6 @@ def ensure_rbac_seed_data(db: Session) -> None:
             permissions_by_code[code] = permission
 
     all_permissions = list(permissions_by_code.values())
-    default_view_permissions = [
-        permission for permission in all_permissions if permission.action in {"VIEW"}
-    ]
     for role_name in SYSTEM_ROLES:
         role = db.scalar(
             select(Role).where(Role.organization_id.is_(None), Role.name == role_name)
@@ -57,16 +99,13 @@ def ensure_rbac_seed_data(db: Session) -> None:
             )
             db.add(role)
             db.flush()
-        if role_name == "SUPER_ADMIN":
+
+        permission_codes = SYSTEM_ROLE_PERMISSION_CODES[role_name]
+        if permission_codes is None:
             role.permissions = all_permissions
-        else:
-            existing_codes = {permission.code for permission in role.permissions}
-            if not role.permissions:
-                role.permissions = default_view_permissions
-            else:
-                for permission in default_view_permissions:
-                    if permission.code not in existing_codes:
-                        role.permissions.append(permission)
+            continue
+
+        role.permissions = [permissions_by_code[code] for code in sorted(permission_codes)]
 
 
 def user_role_name(user: User) -> str:

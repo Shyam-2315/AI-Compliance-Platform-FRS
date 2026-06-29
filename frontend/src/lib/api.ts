@@ -7,6 +7,16 @@ const baseURL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8001/api"
 export const api = axios.create({
   baseURL,
 });
+const PUBLIC_SESSION_ROUTES = [
+  "/",
+  "/login",
+  "/signup",
+  "/create-organization",
+  "/forgot-password",
+  "/reset-password",
+  "/mfa",
+  "/first-time-password",
+];
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -57,8 +67,15 @@ api.interceptors.response.use(
   (error: AxiosError) => {
     if (error.response?.status === 401) {
       clearToken();
-      if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
-        window.location.href = "/login";
+      if (typeof window !== "undefined") {
+        const isPublicRoute = PUBLIC_SESSION_ROUTES.some((route) =>
+          route === "/"
+            ? window.location.pathname === route
+            : window.location.pathname.startsWith(route),
+        );
+        if (!isPublicRoute) {
+          window.location.href = "/login";
+        }
       }
     }
     return Promise.reject(error);

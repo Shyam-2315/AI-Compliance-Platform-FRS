@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, clearToken } from "@/lib/api";
 
-const pocNav = [
+const orgAdminNav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/providers", label: "Providers", icon: Users },
+  { to: "/users-access", label: "Team Management", icon: Users },
+  { to: "/providers", label: "Provider Management", icon: Users },
   { to: "/patients", label: "Patients", icon: UserRound },
   { to: "/claims", label: "Claims", icon: FileText },
-  { to: "/reports", label: "Reports", icon: BarChart3 },
+  { to: "/reports", label: "Reports & Analytics", icon: BarChart3 },
+  { to: "/audit-logs", label: "Audit Logs", icon: ScrollText },
+  { to: "/notifications", label: "Notifications", icon: Bell },
   { to: "/settings/change-password", label: "Settings", icon: Settings },
 ] as const;
 
@@ -17,12 +20,20 @@ const superAdminNav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/organizations", label: "Organizations", icon: Building2 },
   { to: "/users-access", label: "Users & Access", icon: Users },
+  { to: "/masters", label: "Masters", icon: Database },
+  { to: "/reports", label: "Reports", icon: BarChart3 },
+  { to: "/audit-logs", label: "Audit Logs", icon: ScrollText },
+  { to: "/notifications", label: "Notifications", icon: Bell },
+  { to: "/settings/change-password", label: "Settings", icon: Settings },
+] as const;
+
+const claimAnalystNav = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/claims", label: "Claim Analyst", icon: FileText },
   { to: "/providers", label: "Providers", icon: Users },
   { to: "/patients", label: "Patients", icon: UserRound },
-  { to: "/claims", label: "Claims", icon: FileText },
   { to: "/reports", label: "Reports", icon: BarChart3 },
-  { to: "/masters", label: "Masters", icon: Database },
-  { to: "/audit-logs", label: "Audit Logs", icon: ScrollText },
+  { to: "/notifications", label: "Notifications", icon: Bell },
   { to: "/settings/change-password", label: "Settings", icon: Settings },
 ] as const;
 
@@ -49,7 +60,11 @@ export function AppLayout() {
     loadNotifications();
   }, []);
 
-  const nav = useMemo(() => (me?.role === "SUPER_ADMIN" ? superAdminNav : pocNav), [me?.role]);
+  const nav = useMemo(() => {
+    if (me?.role === "SUPER_ADMIN") return superAdminNav;
+    if (me?.role === "CLAIM_ANALYST") return claimAnalystNav;
+    return orgAdminNav;
+  }, [me?.role]);
 
   function logout() {
     clearToken();
@@ -199,6 +214,11 @@ export function AppLayout() {
               <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
               Live
             </span>
+            {me?.role && (
+              <span className="hidden md:inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
+                {me.role.replaceAll("_", " ")}
+              </span>
+            )}
             <div className="h-9 w-9 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 text-white text-sm font-medium flex items-center justify-center">
               {me?.email?.slice(0, 1).toUpperCase() || "A"}
             </div>

@@ -63,7 +63,7 @@ def require_permission(module: str, action: str) -> Callable:
     return dependency
 
 
-def require_super_admin(current_user: CurrentUser) -> User:
+async def require_super_admin(current_user: CurrentUser) -> User:
     if user_role_name(current_user) != "SUPER_ADMIN":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

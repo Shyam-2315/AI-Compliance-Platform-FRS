@@ -5,6 +5,7 @@ FastAPI backend for the Hopkins Consulting & Co. beta delivery of the AI-Powered
 ## Backend Responsibilities
 
 - authentication and MFA
+- public invitation-based onboarding endpoints
 - RBAC and organization scoping
 - organization, team, role, and permission management
 - provider, patient, and claim workflows
@@ -107,6 +108,7 @@ Supported upload types:
 
 - `.txt`
 - `.pdf`
+- `.docx`
 - `.png`
 - `.jpg`
 - `.jpeg`
@@ -128,6 +130,10 @@ Authentication:
 - `POST /api/auth/change-password`
 - `POST /api/auth/first-time-password`
 - `GET /api/auth/me`
+
+Public onboarding:
+
+- `POST /api/public/organizations/register`
 
 Administration:
 
@@ -189,6 +195,8 @@ Seeded and master-backed validation includes:
 - `TIME-001`
 - `DLA-001`
 
+The beta also seeds inactive roadmap placeholders to preserve the 8-rule scoring model while exposing the 19-rule structure for future activation across treatment plan, coding, billing, documentation, credential, travel, DLA-20, and fraud-detection categories.
+
 ## Quality Commands
 
 ```bash
@@ -202,6 +210,12 @@ From the repo root:
 ```bash
 make seed-demo
 scripts/smoke_test_api.sh
+```
+
+If you want the smoke test to verify the public landing page as well, set:
+
+```bash
+FRONTEND_BASE_URL=http://127.0.0.1:4173
 ```
 
 ## Production Hardening
